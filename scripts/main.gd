@@ -65,6 +65,13 @@ func _add_box(parent: Node3D, label: String, size: Vector3, pos: Vector3, color:
 	item.set_meta("display_name", label)
 	item.set_meta("dimensions", size)
 	parent.add_child(item)
+	var body := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	item.add_child(body)
 	return item
 
 func _make_room() -> void:
@@ -140,8 +147,8 @@ func _build_ui() -> void:
 	info_label.add_theme_font_size_override("font_size", 14)
 	root.add_child(info_label)
 
-func _panel(parent: Control, pos: Vector2, size: Vector2, bottom_anchored: bool) -> PanelContainer:
-	var p := PanelContainer.new()
+func _panel(parent: Control, pos: Vector2, size: Vector2, bottom_anchored: bool) -> Panel:
+	var p := Panel.new()
 	if bottom_anchored:
 		p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
 		p.position = pos
@@ -285,7 +292,8 @@ func _try_select(screen_pos: Vector2) -> void:
 	var space := get_world_3d().direct_space_state
 	var hit := space.intersect_ray(query)
 	if hit and hit.collider is Node3D:
-		var node := hit.collider as Node3D
-		if node.get_parent() == world and not node.has_meta("room_part"):
+		var body := hit.collider as Node3D
+		var node := body.get_parent() as Node3D
+		if node and node.get_parent() == world and not node.has_meta("room_part"):
 			selected = node
 			_update_info()
