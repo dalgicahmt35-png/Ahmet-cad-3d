@@ -1,98 +1,99 @@
 extends Node3D
 
-const WALL := Color("#aab7c4")
-const FLOOR := Color("#d9e1e8")
-const BLUE := Color("#3b9cff")
-const DARK := Color("#111923")
-const PANEL := Color("#1b2734")
-const TEXT := Color("#edf4fb")
+const BG := Color("#0b1420")
+const PANEL := Color("#152438")
+const ACCENT := Color("#54c9b5")
+const TEXT := Color("#edf4ff")
 
 var camera: Camera3D
-var world: Node3D
+var model_root: Node3D
 var selected: Node3D
-var mode := "Mimari"
-var object_count := 0
+var last_created: Node3D
+var sketch_kind := "rectangle"
+var sketch_width := 2.0
+var sketch_height := 1.2
+var feature_depth := 0.4
+var hole_diameter := 0.22
+var pattern_count := 6
+var pattern_spacing := 0.8
+var pattern_angle := 360.0
+var fillet_radius := 0.08
+var chamfer_size := 0.08
+var active_tool := "select"
 var status_label: Label
 var info_label: Label
-var orbiting := false
-var last_drag := Vector2.ZERO
-var orbit_yaw := 0.65
-var orbit_pitch := -0.48
-var camera_distance := 10.0
-var room_size := Vector3(4.0, 3.0, 3.0)
+var properties: VBoxContainer
+var yaw := 0.7
+var pitch := -0.45
+var distance := 8.0
+var dragging := false
+var last_touch := Vector2.ZERO
 
 func _ready() -> void:
 	_build_world()
 	_build_ui()
 	_update_camera()
+	_set_status("AtölyeCAD hazır. Önce eskiz oluştur, sonra katı modele dönüştür.")
 
 func _build_world() -> void:
-	world = Node3D.new()
-	world.name = "Model"
-	add_child(world)
-	var env := WorldEnvironment.new()
-	var environment := Environment.new()
-	environment.background_mode = Environment.BG_SKY
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.72, 0.79, 0.9)
-	environment.ambient_light_energy = 0.65
-	env.environment = environment
-	add_child(env)
-	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-52, -32, 0)
-	sun.light_energy = 1.25
-	add_child(sun)
+	model_root = Node3D.new()
+	model_root.name = "CAD_Model"
+	add_child(model_root)
+	var env_node := WorldEnvironment.new()
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = BG
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("#9fb4ca")
+	env.ambient_light_energy = 0.75
+	env_node.environment = env
+	add_child(env_node)
+	var light := DirectionalLight3D.new()
+	light.rotation_degrees = Vector3(-55, -30, 0)
+	light.light_energy = 1.2
+	add_child(light)
 	camera = Camera3D.new()
 	camera.current = true
+	camera.fov = 48
 	add_child(camera)
-	_make_room()
+	_add_grid()
 
-func _make_material(color: Color, metallic := 0.0) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.metallic = metallic
-	material.roughness = 0.62
-	return material
-
-func _add_box(parent: Node3D, label: String, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var item := MeshInstance3D.new()
-	item.name = label
-	item.mesh = mesh
-	item.position = pos
-	item.material_override = _make_material(color)
-	item.set_meta("display_name", label)
-	item.set_meta("dimensions", size)
-	parent.add_child(item)
-	var body := StaticBody3D.new()
-	var collision := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
-	collision.shape = shape
-	body.add_child(collision)
-	item.add_child(body)
-	return item
-
-func _make_room() -> void:
-	for child in world.get_children():
-		if child.has_meta("room_part"):
-			child.queue_free()
-	var floor := _add_box(world, "Zemin", Vector3(room_size.x, 0.08, room_size.z), Vector3(0, -0.04, 0), FLOOR)
-	floor.set_meta("room_part", true)
-	var back := _add_box(world, "Arka duvar", Vector3(room_size.x, room_size.y, 0.08), Vector3(0, room_size.y / 2.0, -room_size.z / 2.0), WALL)
-	back.set_meta("room_part", true)
-	var left := _add_box(world, "Sol duvar", Vector3(0.08, room_size.y, room_size.z), Vector3(-room_size.x / 2.0, room_size.y / 2.0, 0), WALL)
-	left.set_meta("room_part", true)
-	var right := _add_box(world, "Sağ duvar", Vector3(0.08, room_size.y, room_size.z), Vector3(room_size.x / 2.0, room_size.y / 2.0, 0), WALL)
-	right.set_meta("room_part", true)
+func _add_grid() -> void:
 	var grid := MeshInstance3D.new()
-	var grid_mesh := PlaneMesh.new()
-	grid_mesh.size = Vector2(room_size.x, room_size.z)
-	grid.mesh = grid_mesh
-	grid.position.y = 0.006
-	grid.material_override = _make_material(Color("#bdcbd8"))
-	world.add_child(grid)
+	var mesh := PlaneMesh.new()
+	mesh.size = Vector2(20, 20)
+	grid.mesh = mesh
+	grid.position.y = -0.015
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#17283a")
+	mat.roughness = 1.0
+	grid.material_override = mat
+	model_root.add_child(grid)
+	for i in range(-10, 11):
+		var xline := MeshInstance3D.new()
+		var im := ImmediateMesh.new()
+		im.surface_begin(Mesh.PRIMITIVE_LINES)
+		im.surface_add_vertex(Vector3(i, 0.002, -10))
+		im.surface_add_vertex(Vector3(i, 0.002, 10))
+		im.surface_end()
+		xline.mesh = im
+		xline.material_override = _line_material(Color("#26394d"))
+		model_root.add_child(xline)
+		var zline := MeshInstance3D.new()
+		var zm := ImmediateMesh.new()
+		zm.surface_begin(Mesh.PRIMITIVE_LINES)
+		zm.surface_add_vertex(Vector3(-10, 0.002, i))
+		zm.surface_add_vertex(Vector3(10, 0.002, i))
+		zm.surface_end()
+		zline.mesh = zm
+		zline.material_override = _line_material(Color("#26394d"))
+		model_root.add_child(zline)
+
+func _line_material(c: Color) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c
+	return m
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -101,199 +102,390 @@ func _build_ui() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(root)
 
-	var top := _panel(root, Vector2(14, 16), Vector2(-14, 70), true)
-	var brand := Label.new()
-	brand.text = "AHMET CAD"
-	brand.position = Vector2(16, 8)
-	brand.add_theme_font_size_override("font_size", 23)
-	brand.add_theme_color_override("font_color", TEXT)
-	top.add_child(brand)
-	var mode_btn := _button("MİMARİ  /  MEKANİK", Vector2(150, 8), Vector2(205, 48), top)
-	mode_btn.pressed.connect(_switch_mode)
+	var top := Panel.new()
+	top.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	top.offset_left = 12
+	top.offset_top = 12
+	top.offset_right = -12
+	top.offset_bottom = 72
+	_style_panel(top)
+	root.add_child(top)
+	var title := Label.new()
+	title.text = "ATÖLYECAD  •  3D MEKANİK TASARIM"
+	title.position = Vector2(14, 12)
+	title.add_theme_font_size_override("font_size", 21)
+	title.add_theme_color_override("font_color", TEXT)
+	top.add_child(title)
 
-	var palette := _panel(root, Vector2(14, 100), Vector2(174, -190), false)
-	var palette_title := Label.new()
-	palette_title.text = "NESNELER"
-	palette_title.position = Vector2(12, 8)
-	palette_title.add_theme_color_override("font_color", Color("#9fb2c6"))
-	palette.add_child(palette_title)
-	var names := ["Yatak", "Kanepe", "Dolap", "Masa", "Silindir"]
-	for i in names.size():
-		var b := _button(names[i], Vector2(8, 42 + i * 54), Vector2(158, 46), palette)
-		b.pressed.connect(_add_named.bind(names[i]))
+	var left := Panel.new()
+	left.position = Vector2(12, 88)
+	left.size = Vector2(178, 930)
+	_style_panel(left)
+	root.add_child(left)
+	var tools := VBoxContainer.new()
+	tools.position = Vector2(8, 8)
+	tools.size = Vector2(162, 914)
+	tools.add_theme_constant_override("separation", 7)
+	left.add_child(tools)
+	_add_tool_button(tools, "Seç / taşı", "select")
+	_add_tool_button(tools, "Dikdörtgen eskiz", "sketch_rect")
+	_add_tool_button(tools, "Daire eskiz", "sketch_circle")
+	_add_tool_button(tools, "Extrude", "extrude")
+	_add_tool_button(tools, "Delik / Hole", "hole")
+	_add_tool_button(tools, "Revolve 360°", "revolve")
+	_add_tool_button(tools, "Doğrusal çoğalt", "linear")
+	_add_tool_button(tools, "Dairesel çoğalt", "circular")
+	_add_tool_button(tools, "Mirror", "mirror")
+	_add_tool_button(tools, "Fillet / Radius", "fillet")
+	_add_tool_button(tools, "Chamfer / Pah", "chamfer")
+	_add_tool_button(tools, "Sil", "delete")
 
-	var bottom := _panel(root, Vector2(14, -166), Vector2(-14, -14), true)
-	var rotate_btn := _button("DÖNDÜR", Vector2(8, 8), Vector2(104, 48), bottom)
-	rotate_btn.pressed.connect(_rotate_selected)
-	var move_btn := _button("TAŞI", Vector2(120, 8), Vector2(88, 48), bottom)
-	move_btn.pressed.connect(_nudge_selected)
-	var delete_btn := _button("SİL", Vector2(216, 8), Vector2(72, 48), bottom)
-	delete_btn.pressed.connect(_delete_selected)
-	var reset_btn := _button("GÖRÜNÜM", Vector2(296, 8), Vector2(112, 48), bottom)
+	var right := Panel.new()
+	right.set_anchors_preset(Control.PRESET_RIGHT_WIDE)
+	right.offset_left = -250
+	right.offset_top = 88
+	right.offset_right = -12
+	right.offset_bottom = -150
+	_style_panel(right)
+	root.add_child(right)
+	var scroll := ScrollContainer.new()
+	scroll.position = Vector2(8, 8)
+	scroll.size = Vector2(218, 700)
+	right.add_child(scroll)
+	properties = VBoxContainer.new()
+	properties.custom_minimum_size.x = 205
+	properties.add_theme_constant_override("separation", 8)
+	scroll.add_child(properties)
+	_build_properties()
+
+	var bottom := Panel.new()
+	bottom.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
+	bottom.offset_left = 12
+	bottom.offset_top = -132
+	bottom.offset_right = -12
+	bottom.offset_bottom = -12
+	_style_panel(bottom)
+	root.add_child(bottom)
+	status_label = Label.new()
+	status_label.position = Vector2(12, 8)
+	status_label.size = Vector2(800, 34)
+	status_label.add_theme_color_override("font_color", ACCENT)
+	status_label.add_theme_font_size_override("font_size", 14)
+	bottom.add_child(status_label)
+	info_label = Label.new()
+	info_label.position = Vector2(12, 44)
+	info_label.size = Vector2(800, 28)
+	info_label.text = "Model seçilmedi • Ölçüler mm"
+	info_label.add_theme_color_override("font_color", TEXT)
+	bottom.add_child(info_label)
+	var reset_btn := Button.new()
+	reset_btn.text = "Görünümü sıfırla"
+	reset_btn.position = Vector2(640, 42)
+	reset_btn.size = Vector2(190, 42)
+	bottom.add_child(reset_btn)
 	reset_btn.pressed.connect(_reset_camera)
 
-	status_label = Label.new()
-	status_label.text = "Hazır • 4 × 3 × 3 m oda"
-	status_label.position = Vector2(18, -204)
-	status_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	status_label.add_theme_color_override("font_color", TEXT)
-	status_label.add_theme_font_size_override("font_size", 14)
-	root.add_child(status_label)
+func _style_panel(p: Panel) -> void:
+	var s := StyleBoxFlat.new()
+	s.bg_color = PANEL
+	s.border_color = Color("#30465e")
+	s.set_border_width_all(1)
+	s.set_corner_radius_all(12)
+	p.add_theme_stylebox_override("panel", s)
 
-	info_label = Label.new()
-	info_label.text = "Nesne seçmek için dokun"
-	info_label.position = Vector2(198, 108)
-	info_label.add_theme_color_override("font_color", TEXT)
-	info_label.add_theme_font_size_override("font_size", 14)
-	root.add_child(info_label)
-
-func _panel(parent: Control, pos: Vector2, size: Vector2, bottom_anchored: bool) -> Panel:
-	var p := Panel.new()
-	if bottom_anchored:
-		p.set_anchors_preset(Control.PRESET_BOTTOM_WIDE)
-		p.position = pos
-		p.size = size
-	else:
-		p.position = pos
-		p.size = size
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL
-	style.corner_radius_top_left = 14
-	style.corner_radius_top_right = 14
-	style.corner_radius_bottom_left = 14
-	style.corner_radius_bottom_right = 14
-	style.content_margin_left = 6
-	style.content_margin_right = 6
-	style.content_margin_top = 6
-	style.content_margin_bottom = 6
-	p.add_theme_stylebox_override("panel", style)
-	parent.add_child(p)
-	return p
-
-func _button(caption: String, pos: Vector2, size: Vector2, parent: Control) -> Button:
+func _add_tool_button(parent: VBoxContainer, caption: String, tool: String) -> void:
 	var b := Button.new()
 	b.text = caption
-	b.position = pos
-	b.size = size
+	b.custom_minimum_size = Vector2(150, 54)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 14)
-	b.add_theme_color_override("font_color", TEXT)
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color("#26394c")
-	style.corner_radius_top_left = 10
-	style.corner_radius_top_right = 10
-	style.corner_radius_bottom_left = 10
-	style.corner_radius_bottom_right = 10
-	b.add_theme_stylebox_override("normal", style)
-	var hover := style.duplicate()
-	hover.bg_color = BLUE
-	b.add_theme_stylebox_override("hover", hover)
 	parent.add_child(b)
-	return b
+	b.pressed.connect(_activate_tool.bind(tool))
 
-func _switch_mode() -> void:
-	mode = "Mekanik" if mode == "Mimari" else "Mimari"
-	status_label.text = "Mod: " + mode + " • Nesne ekleyebilirsin"
+func _build_properties() -> void:
+	for child in properties.get_children():
+		child.queue_free()
+	var heading := Label.new()
+	heading.text = "İŞLEM ÖLÇÜLERİ"
+	heading.add_theme_color_override("font_color", ACCENT)
+	heading.add_theme_font_size_override("font_size", 16)
+	properties.add_child(heading)
+	_add_spin("Genişlik (mm)", "width", sketch_width * 1000.0, 10, 1000, 10)
+	_add_spin("Yükseklik (mm)", "height", sketch_height * 1000.0, 10, 1000, 10)
+	_add_spin("Derinlik (mm)", "depth", feature_depth * 1000.0, 1, 2000, 5)
+	_add_spin("Delik çapı (mm)", "hole", hole_diameter * 1000.0, 1, 500, 1)
+	_add_spin("Çoğaltma adedi", "count", pattern_count, 1, 50, 1)
+	_add_spin("Doğrusal aralık (mm)", "spacing", pattern_spacing * 1000.0, 1, 5000, 5)
+	_add_spin("Dairesel açı (°)", "angle", pattern_angle, 1, 360, 1)
+	_add_spin("Fillet R (mm)", "fillet", fillet_radius * 1000.0, 1, 500, 1)
+	_add_spin("Chamfer (mm)", "chamfer", chamfer_size * 1000.0, 1, 500, 1)
+	var apply := Button.new()
+	apply.text = "Değerleri uygula"
+	apply.custom_minimum_size.y = 48
+	properties.add_child(apply)
+	apply.pressed.connect(_read_properties)
 
-func _add_named(kind: String) -> void:
-	var item: MeshInstance3D
-	match kind:
-		"Yatak":
-			item = _add_box(world, "Yatak", Vector3(1.5, 0.35, 2.0), Vector3(0, 0.2, 0), Color("#8cabc4"))
-		"Kanepe":
-			item = _add_box(world, "Kanepe", Vector3(1.9, 0.8, 0.85), Vector3(0, 0.42, 0), Color("#668c83"))
-		"Dolap":
-			item = _add_box(world, "Dolap", Vector3(1.2, 2.1, 0.55), Vector3(0, 1.05, 0), Color("#a17b5b"))
-		"Masa":
-			item = _add_box(world, "Masa", Vector3(1.2, 0.08, 0.8), Vector3(0, 0.76, 0), Color("#b58c5a"))
-		"Silindir":
-			var cylinder := CylinderMesh.new()
-			cylinder.top_radius = 0.16
-			cylinder.bottom_radius = 0.16
-			cylinder.height = 1.2
-			item = MeshInstance3D.new()
-			item.name = "Hidrolik silindir"
-			item.mesh = cylinder
-			item.position = Vector3(0, 0.6, 0)
-			item.material_override = _make_material(Color("#c2ccd5"), 0.65)
-			item.set_meta("display_name", "Hidrolik silindir")
-			item.set_meta("dimensions", Vector3(0.32, 1.2, 0.32))
-			world.add_child(item)
-		_:
-			return
-	object_count += 1
+func _add_spin(caption: String, key: String, value: float, min_v: float, max_v: float, step: float) -> void:
+	var label := Label.new()
+	label.text = caption
+	label.add_theme_color_override("font_color", TEXT)
+	properties.add_child(label)
+	var spin := SpinBox.new()
+	spin.name = key
+	spin.min_value = min_v
+	spin.max_value = max_v
+	spin.step = step
+	spin.value = value
+	spin.custom_minimum_size.y = 42
+	properties.add_child(spin)
+
+func _read_properties() -> void:
+	sketch_width = _spin_value("width") / 1000.0
+	sketch_height = _spin_value("height") / 1000.0
+	feature_depth = _spin_value("depth") / 1000.0
+	hole_diameter = _spin_value("hole") / 1000.0
+	pattern_count = int(_spin_value("count"))
+	pattern_spacing = _spin_value("spacing") / 1000.0
+	pattern_angle = _spin_value("angle")
+	fillet_radius = _spin_value("fillet") / 1000.0
+	chamfer_size = _spin_value("chamfer") / 1000.0
+	_set_status("Parametreler güncellendi. Ölçüler mm cinsindedir.")
+
+func _spin_value(key: String) -> float:
+	var spin := properties.find_child(key, true, false) as SpinBox
+	return spin.value if spin else 0.0
+
+func _activate_tool(tool: String) -> void:
+	_read_properties()
+	active_tool = tool
+	match tool:
+		"select":
+			_set_status("Seçim modu: model üzerine dokunarak nesne seç.")
+		"sketch_rect":
+			sketch_kind = "rectangle"
+			_create_sketch_preview()
+		"sketch_circle":
+			sketch_kind = "circle"
+			_create_sketch_preview()
+		"extrude":
+			_extrude_sketch()
+		"hole":
+			_create_hole()
+		"revolve":
+			_create_revolved_solid()
+		"linear":
+			_linear_pattern()
+		"circular":
+			_circular_pattern()
+		"mirror":
+			_mirror_selected()
+		"fillet":
+			_set_status("Fillet R%.1f mm seçildi. Gerçek kenar yuvarlatma için CAD çekirdeği entegrasyonu sonraki aşamada yapılacak." % (fillet_radius * 1000.0))
+		"chamfer":
+			_set_status("Chamfer %.1f mm seçildi. Gerçek pah geometrisi CAD çekirdeği entegrasyonu sonraki aşamada yapılacak." % (chamfer_size * 1000.0))
+		"delete":
+			_delete_selected()
+
+func _create_sketch_preview() -> void:
+	_clear_sketches()
+	var sketch := MeshInstance3D.new()
+	sketch.name = "Sketch_Preview"
+	if sketch_kind == "rectangle":
+		var plane := PlaneMesh.new()
+		plane.size = Vector2(sketch_width, sketch_height)
+		sketch.mesh = plane
+	else:
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = sketch_width * 0.5
+		cyl.bottom_radius = sketch_width * 0.5
+		cyl.height = 0.006
+		cyl.radial_segments = 64
+		sketch.mesh = cyl
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.15, 0.85, 0.72, 0.38)
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sketch.material_override = mat
+	sketch.position.y = 0.012
+	model_root.add_child(sketch)
+	last_created = sketch
+	_set_status(("Dikdörtgen" if sketch_kind == "rectangle" else "Daire") + " 2D eskizi oluşturuldu. Şimdi Extrude seç.")
+
+func _clear_sketches() -> void:
+	for child in model_root.get_children():
+		if child.name.begins_with("Sketch_"):
+			child.queue_free()
+
+func _extrude_sketch() -> void:
+	_clear_sketches()
+	var item := MeshInstance3D.new()
+	item.name = "Extruded_Solid"
+	if sketch_kind == "circle":
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = sketch_width * 0.5
+		cyl.bottom_radius = sketch_width * 0.5
+		cyl.height = feature_depth
+		cyl.radial_segments = 64
+		item.mesh = cyl
+	else:
+		var box := BoxMesh.new()
+		box.size = Vector3(sketch_width, feature_depth, sketch_height)
+		item.mesh = box
+	item.position.y = feature_depth * 0.5
+	item.material_override = _make_material(Color("#4d91bd"))
+	model_root.add_child(item)
+	_register_created(item)
+	_set_status("Extrude tamamlandı: %.1f mm derinlikte katı önizleme." % (feature_depth * 1000.0))
+
+func _create_hole() -> void:
+	var base_size := Vector3(sketch_width, max(feature_depth, 0.2), sketch_height)
+	var subtract := CSGSubtraction3D.new()
+	subtract.name = "Hole_Subtraction"
+	var base := CSGBox3D.new()
+	base.name = "Base_Solid"
+	base.size = base_size
+	var cutter := CSGCylinder3D.new()
+	cutter.name = "Hole_Cutter"
+	cutter.radius = hole_diameter * 0.5
+	cutter.height = base_size.y + 0.08
+	cutter.sides = 64
+	cutter.position.y = 0
+	subtract.add_child(base)
+	subtract.add_child(cutter)
+	subtract.position.y = base_size.y * 0.5
+	model_root.add_child(subtract)
+	_register_created(subtract)
+	_set_status("Delik kesme önizlemesi oluşturuldu: Ø%.1f mm. Delik ekseni Y yönünde." % (hole_diameter * 1000.0))
+
+func _create_revolved_solid() -> void:
+	var profile := [Vector2(0.16, 0.0), Vector2(0.28, 0.08), Vector2(0.28, 0.72), Vector2(0.20, 0.92), Vector2(0.0, 0.92)]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segments := 64
+	for j in range(profile.size() - 1):
+		for i in range(segments):
+			var a0 := TAU * float(i) / segments
+			var a1 := TAU * float(i + 1) / segments
+			var p00 := Vector3(profile[j].x * cos(a0), profile[j].y, profile[j].x * sin(a0))
+			var p01 := Vector3(profile[j].x * cos(a1), profile[j].y, profile[j].x * sin(a1))
+			var p10 := Vector3(profile[j + 1].x * cos(a0), profile[j + 1].y, profile[j + 1].x * sin(a0))
+			var p11 := Vector3(profile[j + 1].x * cos(a1), profile[j + 1].y, profile[j + 1].x * sin(a1))
+			st.add_vertex(p00); st.add_vertex(p10); st.add_vertex(p11)
+			st.add_vertex(p00); st.add_vertex(p11); st.add_vertex(p01)
+	st.generate_normals()
+	var item := MeshInstance3D.new()
+	item.name = "Revolved_Solid_360"
+	item.mesh = st.commit()
+	item.material_override = _make_material(Color("#b28a58"), 0.45)
+	model_root.add_child(item)
+	_register_created(item)
+	_set_status("360° Revolve önizlemesi oluşturuldu. Örnek dönel profil kullanıldı.")
+
+func _linear_pattern() -> void:
+	if not is_instance_valid(selected):
+		_set_status("Önce çoğaltılacak katı modeli seç veya oluştur.")
+		return
+	var source := selected
+	for i in range(1, pattern_count):
+		var copy := source.duplicate() as Node3D
+		copy.name = source.name + "_Linear_" + str(i + 1)
+		model_root.add_child(copy)
+		copy.position = source.position + Vector3(pattern_spacing * i, 0, 0)
+		last_created = copy
+	_set_status("Doğrusal çoğaltma: %d adet, X yönünde %.1f mm aralık." % [pattern_count, pattern_spacing * 1000.0])
+
+func _circular_pattern() -> void:
+	if not is_instance_valid(selected):
+		_set_status("Önce çoğaltılacak katı modeli seç veya oluştur.")
+		return
+	var source := selected
+	var center := Vector3.ZERO
+	for i in range(1, pattern_count):
+		var copy := source.duplicate() as Node3D
+		copy.name = source.name + "_Circular_" + str(i + 1)
+		model_root.add_child(copy)
+		var angle := deg_to_rad(pattern_angle * float(i) / float(pattern_count))
+		var offset := source.position - center
+		copy.position = center + Vector3(offset.x * cos(angle) - offset.z * sin(angle), offset.y, offset.x * sin(angle) + offset.z * cos(angle))
+		copy.rotation.y = source.rotation.y + angle
+		last_created = copy
+	_set_status("Dairesel çoğaltma: %d adet, %.1f° toplam açı, Y ekseni." % [pattern_count, pattern_angle])
+
+func _mirror_selected() -> void:
+	if not is_instance_valid(selected):
+		_set_status("Aynalamak için önce bir katı model seç.")
+		return
+	var copy := selected.duplicate() as Node3D
+	copy.name = selected.name + "_Mirror"
+	model_root.add_child(copy)
+	copy.position.x = -selected.position.x
+	copy.rotation.y = -selected.rotation.y
+	last_created = copy
+	selected = copy
+	_set_status("Model X=0 düzlemine göre aynalandı (nesne kopyası).")
+
+func _register_created(item: Node3D) -> void:
 	selected = item
+	last_created = item
 	_update_info()
-	status_label.text = kind + " eklendi"
 
-func _rotate_selected() -> void:
-	if selected:
-		selected.rotate_y(deg_to_rad(90))
-		status_label.text = "Nesne 90° döndürüldü"
-
-func _nudge_selected() -> void:
-	if selected:
-		selected.position.x += 0.25
-		if selected.position.x > room_size.x / 2.0 - 0.3:
-			selected.position.x = -room_size.x / 2.0 + 0.3
-		_update_info()
+func _make_material(color: Color, metallic := 0.0) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = metallic
+	m.roughness = 0.38
+	return m
 
 func _delete_selected() -> void:
-	if selected:
+	if is_instance_valid(selected):
 		selected.queue_free()
 		selected = null
-		info_label.text = "Nesne seçmek için dokun"
-		status_label.text = "Seçili nesne silindi"
+		info_label.text = "Model seçilmedi"
+		_set_status("Seçili model silindi.")
+	else:
+		_set_status("Silmek için önce bir model seç.")
 
 func _update_info() -> void:
-	if selected:
-		var d: Vector3 = selected.get_meta("dimensions", Vector3.ZERO)
-		info_label.text = "%s  |  %.2f × %.2f × %.2f m" % [str(selected.get_meta("display_name", selected.name)), d.x, d.y, d.z]
+	if is_instance_valid(selected):
+		info_label.text = "Seçili: %s  •  Konum: %.1f / %.1f / %.1f m" % [selected.name, selected.position.x, selected.position.y, selected.position.z]
+	else:
+		info_label.text = "Model seçilmedi • Ölçüler mm"
 
-func _reset_camera() -> void:
-	orbit_yaw = 0.65
-	orbit_pitch = -0.48
-	camera_distance = 10.0
-	_update_camera()
+func _set_status(message: String) -> void:
+	if is_instance_valid(status_label):
+		status_label.text = message
 
 func _update_camera() -> void:
 	if not is_instance_valid(camera):
 		return
-	var target := Vector3(0, 1.1, 0)
-	var offset := Vector3(sin(orbit_yaw) * cos(orbit_pitch), -sin(orbit_pitch), cos(orbit_yaw) * cos(orbit_pitch)) * camera_distance
+	var target := Vector3(0, 0.65, 0)
+	var offset := Vector3(sin(yaw) * cos(pitch), -sin(pitch), cos(yaw) * cos(pitch)) * distance
 	camera.position = target + offset
 	camera.look_at(target, Vector3.UP)
+
+func _reset_camera() -> void:
+	yaw = 0.7
+	pitch = -0.45
+	distance = 8.0
+	_update_camera()
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		if event.pressed:
-			last_drag = event.position
-			orbiting = event.position.y > 90 and event.position.y < get_viewport().get_visible_rect().size.y - 190
-			_try_select(event.position)
+			last_touch = event.position
+			dragging = true
 		else:
-			orbiting = false
-	elif event is InputEventScreenDrag and orbiting:
-		var delta := event.position - last_drag
-		last_drag = event.position
-		orbit_yaw -= delta.x * 0.008
-		orbit_pitch = clamp(orbit_pitch - delta.y * 0.006, -1.15, 0.1)
+			dragging = false
+	elif event is InputEventScreenDrag and dragging:
+		var delta: Vector2 = event.position - last_touch
+		last_touch = event.position
+		yaw -= delta.x * 0.008
+		pitch = clamp(pitch - delta.y * 0.006, -1.2, 0.15)
 		_update_camera()
 	elif event is InputEventMouseButton and event.pressed:
 		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
-			camera_distance = max(4.0, camera_distance - 0.6)
+			distance = max(3.0, distance - 0.5)
 			_update_camera()
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-			camera_distance = min(22.0, camera_distance + 0.6)
+			distance = min(20.0, distance + 0.5)
 			_update_camera()
-
-func _try_select(screen_pos: Vector2) -> void:
-	var from := camera.project_ray_origin(screen_pos)
-	var direction := camera.project_ray_normal(screen_pos)
-	var query := PhysicsRayQueryParameters3D.create(from, from + direction * 100.0)
-	var space := get_world_3d().direct_space_state
-	var hit := space.intersect_ray(query)
-	if hit and hit.collider is Node3D:
-		var body := hit.collider as Node3D
-		var node := body.get_parent() as Node3D
-		if node and node.get_parent() == world and not node.has_meta("room_part"):
-			selected = node
-			_update_info()
