@@ -1,22 +1,24 @@
-# Ahmet CAD
+# AtölyeCAD
 
-Android-first, touch-oriented 3D CAD prototype built with Godot 4.
+Android odaklı, dokunmatik arayüze sahip mekanik 3D modelleme uygulaması prototipi.
 
-## Current prototype
-- Dark, touch-friendly interface
-- 3D room preview
-- Starter furniture: bed, sofa, wardrobe and table
-- Starter mechanical object: hydraulic cylinder
-- Touch-drag orbit camera and mouse-wheel zoom
-- Basic object selection, 90-degree rotation, nudge and delete
-- Dimension readout for selected objects
+## İlk prototipte
+- 3D çalışma alanı ve dokunmatik kamera döndürme
+- Milimetre tabanlı parametrik ölçü alanları
+- Dikdörtgen ve daire eskizi önizlemesi
+- Extrude ile temel katı oluşturma
+- CSG tabanlı delik kesme önizlemesi
+- Örnek profil üzerinden 360° Revolve mesh oluşturma
+- Doğrusal (Linear Pattern) çoğaltma
+- Dairesel (Circular Pattern) çoğaltma
+- Mirror kopyalama
+- Fillet ve Chamfer için parametre arayüzü
 
-## Planned
-- Drag-and-drop object placement
-- Editable dimensions and room size
-- Furniture collision and room-fit checks
-- Mechanical assemblies and joints
-- Hydraulic and crank-slider motion simulation
-- Android APK export
+## Önemli teknik sınır
+Bu sürüm erken aşama CAD prototipidir; profesyonel parametrik B-Rep katı modelleme motoru değildir. Fillet/Chamfer, genel amaçlı yüzey seçimi, gerçek sketch constraint sistemi, hassas Boolean operasyonları ve STEP/IGES/STL dışa aktarımı henüz tamamlanmış değildir. Bu özellikler için Open CASCADE tabanlı bir geometri çekirdeği entegrasyonu gerekir. Uygulama üretim çizimi veya imalat doğrulaması için kullanılmamalıdır.
 
-This is an early prototype, not a full SolidWorks replacement.
+## Android APK
+`main` dalına her push sonrasında GitHub Actions, Godot 4.3 kullanarak Android debug APK üretmeyi dener. APK, başarılı iş akışının Artifacts bölümünde `AtolyeCAD-Android-debug` adıyla sunulur.
+
+## Projeyi açma
+Godot 4.3 ile `project.godot` dosyasını açın.
