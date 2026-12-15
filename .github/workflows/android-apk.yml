@@ -31,6 +31,15 @@ jobs:
         run: |
           yes | sdkmanager --sdk_root=/usr/lib/android-sdk --licenses
           sdkmanager --sdk_root=/usr/lib/android-sdk "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+      - name: Verify Android toolchain
+        run: |
+          echo "SDK root: $ANDROID_HOME"
+          test -x "$JAVA_HOME/bin/java"
+          test -f /root/debug.keystore
+          ls -la /usr/lib/android-sdk/build-tools || true
+          ls -la /usr/lib/android-sdk/platforms || true
+          ls -lh ~/.local/share/godot/export_templates/4.3.stable/
+          sdkmanager --sdk_root=/usr/lib/android-sdk --list_installed | grep -E "build-tools|platforms;android"
       - name: Import project
         run: godot --headless --editor --path . --quit
       - name: Export Android debug APK
