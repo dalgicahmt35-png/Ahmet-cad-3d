@@ -23,6 +23,8 @@ jobs:
         run: |
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+      - name: Install Android build template
+        run: godot --headless --editor --path . --install-android-build-template --quit
       - name: Import project
         run: godot --headless --editor --path . --quit
       - name: Export Android debug APK
