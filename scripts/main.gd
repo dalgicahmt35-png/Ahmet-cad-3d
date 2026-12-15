@@ -339,13 +339,15 @@ func _extrude_sketch() -> void:
 
 func _create_hole() -> void:
 	var base_size := Vector3(sketch_width, max(feature_depth, 0.2), sketch_height)
-	var subtract := CSGSubtraction3D.new()
+	var subtract := CSGCombiner3D.new()
 	subtract.name = "Hole_Subtraction"
 	var base := CSGBox3D.new()
 	base.name = "Base_Solid"
 	base.size = base_size
+	base.operation = CSGShape3D.OPERATION_UNION
 	var cutter := CSGCylinder3D.new()
 	cutter.name = "Hole_Cutter"
+	cutter.operation = CSGShape3D.OPERATION_SUBTRACTION
 	cutter.radius = hole_diameter * 0.5
 	cutter.height = base_size.y + 0.08
 	cutter.sides = 64
