@@ -40,12 +40,17 @@ jobs:
           ls -la /usr/lib/android-sdk/platforms || true
           ls -lh ~/.local/share/godot/export_templates/4.3.stable/
           sdkmanager --sdk_root=/usr/lib/android-sdk --list_installed | grep -E "build-tools|platforms;android"
+      - name: Install Android build template files
+        run: |
+          mkdir -p android/build
+          unzip -oq ~/.local/share/godot/export_templates/4.3.stable/android_source.zip -d android/build
+          test -f android/build/build.gradle
       - name: Import project
         run: godot --headless --editor --path . --quit
       - name: Export Android debug APK
         run: |
           mkdir -p build/android
-          godot --headless --path . --verbose --install-android-build-template --export-debug "Android" build/android/Ahmet-CAD-debug.apk
+          godot --headless --path . --verbose --export-debug "Android" build/android/Ahmet-CAD-debug.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
