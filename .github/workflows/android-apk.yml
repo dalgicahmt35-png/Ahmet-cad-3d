@@ -8,6 +8,10 @@ on:
 jobs:
   android-debug:
     runs-on: ubuntu-22.04
+    env:
+      ANDROID_HOME: /usr/lib/android-sdk
+      ANDROID_SDK_ROOT: /usr/lib/android-sdk
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
     container:
       image: barichello/godot-ci:4.3
     steps:
@@ -26,7 +30,7 @@ jobs:
       - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          sdkmanager --sdk_root=/usr/lib/android-sdk "platform-tools" "platforms;android-33" "build-tools;33.0.2"
       - name: Import project
         run: godot --headless --editor --path . --quit
       - name: Export Android debug APK
