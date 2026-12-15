@@ -53,9 +53,8 @@ jobs:
         run: |
           mkdir -p build/android
           godot --headless --path . --verbose --export-debug "Android" build/android/Ahmet-CAD-debug.apk
-          "$ANDROID_HOME/build-tools/34.0.0/zipalign" -f -p 4 build/android/Ahmet-CAD-debug.apk build/android/Ahmet-CAD-aligned.apk
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" sign --ks /root/debug.keystore --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out build/android/Ahmet-CAD-signed.apk build/android/Ahmet-CAD-aligned.apk
-          mv build/android/Ahmet-CAD-signed.apk build/android/Ahmet-CAD-debug.apk
+          test -s build/android/Ahmet-CAD-debug.apk
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose build/android/Ahmet-CAD-debug.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
