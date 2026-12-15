@@ -40,6 +40,8 @@ jobs:
           ls -la /usr/lib/android-sdk/platforms || true
           ls -lh ~/.local/share/godot/export_templates/4.3.stable/
           sdkmanager --sdk_root=/usr/lib/android-sdk --list_installed | grep -E "build-tools|platforms;android"
+          grep -E "^export/android/(java_sdk_path|android_sdk_path|debug_keystore|debug_keystore_user)" "$HOME/.config/godot/editor_settings-4.3.tres"
+          cat ~/.local/share/godot/export_templates/4.3.stable/version.txt
       - name: Install Android build template files
         run: |
           mkdir -p android/build
