@@ -1,11 +1,11 @@
-; Ahmet CAD - Android-first 3D design prototype
+; AtölyeCAD - Android-first mechanical CAD prototype
 config_version=5
 
 [application]
-config/name="Ahmet CAD"
+config/name="AtölyeCAD"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
-config/description="Dokunmatik 3D mimari ve mekanik tasarım prototipi"
+config/description="Dokunmatik 3D mekanik modelleme ve çoğaltma prototipi"
 
 [display]
 window/size/viewport_width=900
@@ -17,4 +17,4 @@ window/stretch/mode="canvas_items"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/default_filters/use_nearest_mipmap_filter=false
-environment/defaults/default_clear_color=Color(0.055, 0.07, 0.09, 1)
+environment/defaults/default_clear_color=Color(0.043, 0.078, 0.125, 1)
